@@ -1,0 +1,4 @@
+# Insert this bundle's own Host row; the browser half renders the Chinese section.
+- insert:
+    - id: installed-zh-labels
+      name: dsh-installed-zh-labels

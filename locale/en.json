@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Chinese labels for installed plugins",
+    "description": "Adds a Chinese-labeled Installed section in Plugins: keeps existing Chinese titles, shows built-in Chinese names for English-only ones, and adds a Chinese badge on detail pages. Display only; never modifies or uninstalls plugins.",
+    "detail": "docs/DETAIL.md"
+  }
+}

@@ -1,0 +1,67 @@
+{
+  "name": "dsh-installed-zh-labels",
+  "version": "0.1.0",
+  "description": "在「插件 → 已安装」侧栏增加中文名称分组：已有中文标题的插件原样沿用，无中文的显示内置中文译名，并在详情页补中文标签；只改显示，不修改或卸载任何插件。",
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "locale",
+    "zh",
+    "plugins",
+    "ui"
+  ],
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.svg",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-api-remotes",
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-plugin-manager"
+      ]
+    },
+    "compatibility": {
+      "dsh": ">=0.4.0-alpha.1 <0.5.0-0"
+    }
+  },
+  "author": "口口口口亦大",
+  "homepage": "https://github.com/jyz48prsbr-netizen/dsh-installed-zh-labels#readme",
+  "bugs": {
+    "url": "https://github.com/jyz48prsbr-netizen/dsh-installed-zh-labels/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jyz48prsbr-netizen/dsh-installed-zh-labels.git"
+  },
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org/"
+  },
+  "engines": {
+    "dsh": ">=0.4.0-alpha.1 <0.5.0-0"
+  }
+}
