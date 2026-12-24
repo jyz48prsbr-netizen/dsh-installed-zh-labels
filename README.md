@@ -13,6 +13,7 @@ A DeepSeek Harness plugin that shows Chinese labels for installed plugins in the
 
 - 通过 DSH Client Remote 读取已安装 bundle 列表，检查每个插件的本地化标题。
 - 有中文的标题原样沿用；无中文的显示内置中文译名，并在详情页补「中文名」标签。
+- 与 `dsh-plugin-autoupdater` 联动：其「更新」检查后未安装时，在中文分组和详情页标签追加 🔵（可更新）/ 🔴（不适配）；未安装该插件时静默降级。
 - 使用官方 `ctx.pluginSections` 与 `plugins.detail.badge` 扩展点，只改显示。
 - 监听 `plugin-manager/changed` 与连接恢复自动刷新；停用后原「已安装插件」分组恢复。
 

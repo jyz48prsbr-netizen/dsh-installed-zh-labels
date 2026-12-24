@@ -3,11 +3,16 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react')
     const h = React.createElement
+    const { useState, useEffect } = React
 
     const SELF = 'dsh-installed-zh-labels'
     const NS = 'installed-zh-labels'
     const SECTION_ID = SELF
     const CJK = /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/
+    const UPDATER_API = '/api/plugin-updater'
+    const UPDATER_EVENT = 'dsh-plugin-autoupdater:status'
+    const UPDATE_MARK = '🔵'
+    const INCOMPATIBLE_MARK = '🔴'
 
     const DICT = {
       zh: {
@@ -77,7 +82,9 @@ window.__ModuleLoader__.load({
         ctx.effect(() => ctx.locale.register(NS, DICT), SELF + ': dictionaries')
 
         const state = { ready: false, items: [], byName: new Map() }
+        const updateMarks = { pending: false, available: new Set(), incompatible: new Set() }
         const listeners = new Set()
+        const badgeListeners = new Set()
         let snapshot = { label: DICT.zh.section, entries: [], ownedPackages: [] }
         let disposed = false
         let inFlight = false
@@ -101,7 +108,7 @@ window.__ModuleLoader__.load({
           const dict = localeDict(ctx)
           const entries = state.items.map(item => ({
             id: 'pkg:' + item.name,
-            label: item.label,
+            label: item.label + updateMarkLabel(item.name),
             packageName: item.name,
             enabled: item.enabled,
             ...(item.iconSrc ? { iconSrc: item.iconSrc } : {}),
@@ -116,13 +123,50 @@ window.__ModuleLoader__.load({
           if (!stopSection) stopSection = ctx.pluginSections.register({ id: SECTION_ID, order: -1, source })
         }
 
+        function updateMarkLabel(name) {
+          if (!updateMarks.pending) return ''
+          if (updateMarks.incompatible.has(name)) return ' ' + INCOMPATIBLE_MARK
+          if (updateMarks.available.has(name)) return ' ' + UPDATE_MARK
+          return ''
+        }
+
+        function applyUpdateStatus(detail) {
+          if (!detail || typeof detail !== 'object') return
+          updateMarks.pending = detail.pending === true
+          updateMarks.available = new Set(Array.isArray(detail.available) ? detail.available.map(String) : [])
+          updateMarks.incompatible = new Set(Array.isArray(detail.incompatible) ? detail.incompatible.map(String) : [])
+          publish()
+          for (const listener of [...badgeListeners]) listener()
+        }
+
+        async function syncUpdateStatus() {
+          if (disposed) return
+          try {
+            const res = await fetch(UPDATER_API, {
+              method: 'POST', headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ action: 'status' }),
+            })
+            if (!res.ok) return
+            const data = await res.json()
+            if (data && data.success !== false) applyUpdateStatus(data)
+          } catch { /* updater plugin not installed or route unavailable */ }
+        }
+
         function Badge(props) {
+          const [, setTick] = useState(0)
+          useEffect(() => {
+            const notify = () => setTick((n) => n + 1)
+            badgeListeners.add(notify)
+            return () => { badgeListeners.delete(notify) }
+          }, [])
           const subject = props && props.subject
           if (!subject || subject.kind !== 'bundle' || !subject.pkg) return null
           const item = state.byName.get(subject.pkg.name)
-          if (!item || !item.authored) return null
+          const mark = updateMarkLabel(subject.pkg.name)
+          if ((!item || !item.authored) && !mark) return null
           const dict = localeDict(ctx)
           const prefix = item.generic ? dict.autoBadge : dict.badge
+          const text = item && item.authored ? prefix + '：' + item.label : ''
           return h('span', {
             style: {
               display: 'inline-flex',
@@ -136,7 +180,7 @@ window.__ModuleLoader__.load({
               lineHeight: '16px',
               whiteSpace: 'nowrap',
             },
-          }, prefix + '：' + item.label)
+          }, [text, mark].filter(Boolean).join(' '))
         }
 
         function scheduleRetry() {
@@ -191,6 +235,7 @@ window.__ModuleLoader__.load({
               state.byName = new Map(items.map(item => [item.name, item]))
               state.ready = true
               publish()
+              void syncUpdateStatus()
             } while (rerun && !disposed)
           } finally {
             inFlight = false
@@ -207,6 +252,11 @@ window.__ModuleLoader__.load({
         ctx.effect(() => ctx.remote.$on('plugin-manager/changed', () => { void load() }), SELF + ': manager events')
         ctx.effect(() => ctx.on('connection/reset', () => { void load() }), SELF + ': connection reset')
         ctx.effect(() => ctx.locale.subscribe(() => { if (state.ready) publish() }), SELF + ': locale changes')
+        ctx.effect(() => {
+          const onStatus = (event) => applyUpdateStatus(event && event.detail)
+          window.addEventListener(UPDATER_EVENT, onStatus)
+          return () => window.removeEventListener(UPDATER_EVENT, onStatus)
+        }, SELF + ': updater status')
         ctx.effect(() => () => {
           disposed = true
           if (retryTimer !== null) clearTimeout(retryTimer)
