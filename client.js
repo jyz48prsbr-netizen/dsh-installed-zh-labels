@@ -72,7 +72,7 @@ window.__ModuleLoader__.load({
     }
 
     return {
-      inject: ['slots', 'locale', 'remote', 'pluginSections'],
+      inject: ['slots', 'locale', 'remote', 'remote:pluginManager', 'pluginSections'],
       apply(ctx) {
         ctx.effect(() => ctx.locale.register(NS, DICT), SELF + ': dictionaries')
 
@@ -83,6 +83,8 @@ window.__ModuleLoader__.load({
         let inFlight = false
         let rerun = false
         let generation = 0
+        let retryTimer = null
+        let startupAttempts = 0
         let stopSection = null
         let stopBadge = null
 
@@ -137,6 +139,14 @@ window.__ModuleLoader__.load({
           }, prefix + '：' + item.label)
         }
 
+        function scheduleRetry() {
+          if (disposed || retryTimer !== null || startupAttempts >= 20) return
+          retryTimer = setTimeout(() => {
+            retryTimer = null
+            void load()
+          }, 150)
+        }
+
         async function load() {
           if (disposed) return
           if (inFlight) { rerun = true; return }
@@ -145,14 +155,25 @@ window.__ModuleLoader__.load({
             do {
               rerun = false
               const gen = ++generation
+              const manager = ctx.remote && ctx.remote.pluginManager
+              if (!manager || typeof manager.listBundles !== 'function') {
+                startupAttempts++
+                scheduleRetry()
+                continue
+              }
               let result
               try {
-                result = await ctx.remote.pluginManager.listBundles({})
+                result = await manager.listBundles({})
               } catch {
+                scheduleRetry()
                 break
               }
               if (disposed || gen !== generation) continue
-              if (!result || result.ok !== true || !Array.isArray(result.value)) break
+              if (!result || result.ok !== true || !Array.isArray(result.value)) {
+                scheduleRetry()
+                break
+              }
+              startupAttempts = 0
               const items = []
               for (const bundle of result.value) {
                 if (!bundle || bundle.installed !== true || bundle.official === true || bundle.availability === 'missing') continue
@@ -188,6 +209,7 @@ window.__ModuleLoader__.load({
         ctx.effect(() => ctx.locale.subscribe(() => { if (state.ready) publish() }), SELF + ': locale changes')
         ctx.effect(() => () => {
           disposed = true
+          if (retryTimer !== null) clearTimeout(retryTimer)
           if (typeof stopBadge === 'function') stopBadge()
           if (typeof stopSection === 'function') stopSection()
         }, SELF + ': cleanup')
